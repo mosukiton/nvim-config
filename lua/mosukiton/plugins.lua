@@ -68,14 +68,8 @@ local plugins = {
     },
     {
         'neovim/nvim-lspconfig',
+        -- Language servers are installed outside Neovim (no Mason); see docs/language-servers.md.
         dependencies = {
-            -- Automatically install LSPs and related tools to stdpath for Neovim
-            -- Mason must be loaded before its dependents so we need to set it up here.
-            -- NOTE: `opts = {}` is the same as calling `require('mason').setup({})`
-            { "mason-org/mason.nvim", opts = require("mosukiton.lsp.mason") },
-            'mason-org/mason-lspconfig.nvim',
-            'WhoIsSethDaniel/mason-tool-installer.nvim',
-
             -- Useful status updates for LSP.
             { "j-hui/fidget.nvim", opts = {} },
 
@@ -83,14 +77,6 @@ local plugins = {
             'saghen/blink.cmp',
         },
         config = require("mosukiton.lsp.init").config
-    },
-    {
-        "mason-org/mason-lspconfig.nvim",
-        opts = require "mosukiton.lsp.mason-lspconfig",
-        dependencies = {
-            { "mason-org/mason.nvim", opts = require "mosukiton.lsp.mason" },
-            "neovim/nvim-lspconfig",
-        },
     },
     {
         -- Still required: nvim-lspconfig's `roslyn_ls` only covers basic attach/init.

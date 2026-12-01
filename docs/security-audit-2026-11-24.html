@@ -123,6 +123,9 @@ section > header p { color: var(--muted); max-width: 68ch; }
 .note { }
 .pill.note { color: var(--info); background: var(--info-bg); }
 .pill.issue { color: var(--medium); background: var(--medium-bg); }
+.pill.removed { color: var(--muted); background: transparent; border-color: var(--rule); text-decoration: line-through; }
+.update { border-top: 1px solid var(--rule); padding-top: 16px; display: grid; gap: 6px; max-width: 72ch; }
+.update b { font-family: var(--font-display); font-weight: 600; }
 
 /* tables */
 .table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); }
@@ -193,6 +196,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
       <div><dt>Repository</dt><dd>mosukiton/nvim-config</dd></div>
       <div><dt>Branch</dt><dd>claude/vibrant-curie-9cu4a0</dd></div>
       <div><dt>Audited</dt><dd>2026-11-24</dd></div>
+      <div><dt>Updated</dt><dd>2026-12-01</dd></div>
       <div><dt>Scope</dt><dd>30 plugins &middot; 3 LSP servers &middot; 1 .NET tool</dd></div>
     </dl>
   </header>
@@ -201,8 +205,12 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
     <span class="eyebrow" id="verdict-h">Verdict</span>
     <p class="answer">No malicious or suspicious code in any of the 30 plugins. One real vulnerability, a shell injection in Telescope's file previewer, is fixed by moving its pin to the upstream patch.</p>
     <p class="prose">Before this audit only <code>lazy-lock.json</code> held versions, so any <code>:Lazy update</code> would have pulled the newest commit of every plugin. Mason servers, the Mason registry, the lazy.nvim bootstrap and the Roslyn tool all floated to "latest". Each of those is now pinned, and the config refuses to start if someone adds a plugin without a pin.</p>
+    <div class="update">
+      <b>Update, 2026-12-01: Mason removed</b>
+      <p>Mason, mason-lspconfig and mason-tool-installer are gone. Language servers are now installed outside Neovim with tools that check what they download (Scoop, uv/PyPI, your distro's package manager, or a release archive checked against a recorded SHA-256), as described in <code>docs/language-servers.md</code>. Their versions live in <code>pins.lua</code>, <code>:checkhealth mosukiton</code> compares them with what's installed, and Neovim only starts servers it finds on <code>PATH</code>.</p>
+    </div>
     <div class="tally">
-      <div><b>30 / 30</b><span>plugins pinned to a commit SHA</span></div>
+      <div><b>27 / 27</b><span>plugins pinned to a commit SHA (30 audited, 3 Mason plugins since removed)</span></div>
       <div><b>0</b><span>malicious or suspicious findings</span></div>
       <div><b>1</b><span>vulnerability fixed (Telescope)</span></div>
       <div><b>5,303</b><span>files scanned, 1,010 pattern hits reviewed</span></div>
@@ -221,7 +229,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
           <tr><td class="num">F1</td><td><span class="pill high">High</span></td><td><a href="#f1">Telescope previewer runs file names through the shell</a></td><td><span class="pill fixed">Fixed</span></td></tr>
           <tr><td class="num">F2</td><td><span class="pill medium">Medium</span></td><td><a href="#f2">Plugin versions were not pinned in the spec</a></td><td><span class="pill fixed">Fixed</span></td></tr>
           <tr><td class="num">F3</td><td><span class="pill medium">Medium</span></td><td><a href="#f3">lazy.nvim bootstrap followed the moving <code>stable</code> tag</a></td><td><span class="pill fixed">Fixed</span></td></tr>
-          <tr><td class="num">F4</td><td><span class="pill medium">Medium</span></td><td><a href="#f4">Mason registry and language servers floated to latest</a></td><td><span class="pill action">Action needed</span></td></tr>
+          <tr><td class="num">F4</td><td><span class="pill medium">Medium</span></td><td><a href="#f4">Mason registry and language servers floated to latest</a></td><td><span class="pill fixed">Mason removed</span></td></tr>
           <tr><td class="num">F5</td><td><span class="pill medium">Medium</span></td><td><a href="#f5">Roslyn server installed as "newest prerelease"</a></td><td><span class="pill action">Action needed</span></td></tr>
           <tr><td class="num">F6</td><td><span class="pill low">Low</span></td><td><a href="#f6">lazy.nvim loads project-local <code>.lazy.lua</code> files</a></td><td><span class="pill fixed">Fixed</span></td></tr>
           <tr><td class="num">F7</td><td><span class="pill low">Low</span></td><td><a href="#f7">lazy.nvim luarocks / hererocks support was enabled</a></td><td><span class="pill fixed">Fixed</span></td></tr>
@@ -265,10 +273,11 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
 
     <article class="finding" id="f4">
       <div class="head"><span class="id">F4</span><h3>Mason registry and language servers floated to latest</h3>
-        <span class="tags"><span class="pill medium">Medium</span><span class="pill action">Action needed</span></span></div>
+        <span class="tags"><span class="pill medium">Medium</span><span class="pill fixed">Mason removed</span></span></div>
       <p>Mason resolved packages from the newest <code>mason-registry</code> release, and <code>ensure_installed</code> took whatever version that release named. The registry is effectively code: it tells Mason which binaries to download, and Mason evaluates its template expressions as Lua (<code>mason-core/installer/compiler/expr.lua</code>). Mason does not verify package downloads beyond HTTPS.</p>
       <p><strong>Fix applied:</strong> registry pinned to <code>github:mason-org/mason-registry@2026-11-23-caring-song</code> (release assets confirmed present). <code>ensure_installed</code> now lists <code>lua_ls@3.19.2</code>, <code>basedpyright@1.40.2</code> and <code>clangd@23.1.0</code>, the versions in that snapshot, and errors if a server in <code>servers</code> has no pin.</p>
       <p><strong>You need to:</strong> <code>ensure_installed</code> only installs missing packages, so servers you already have keep their current versions. Reinstall them once at the pinned versions (commands in <a href="#next">Next steps</a>).</p>
+      <p><strong>Update, 2026-12-01:</strong> rather than keep a pinned Mason, it was removed. Pinning the registry fixed version numbers but not files: two of the three servers came from GitHub release assets that their owners can replace, and Mason doesn't check them. Each server is now installed by a tool that verifies its download (see <code>docs/language-servers.md</code>), and the startup code enables only servers present on <code>PATH</code>. The pinned registry and <code>ensure_installed</code> changes described above no longer exist.</p>
     </article>
 
     <article class="finding" id="f5">
@@ -330,7 +339,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
       <p>Each installed plugin is code that runs with your permissions, so dead weight is worth removing.</p>
       <ul>
         <li><strong>projections.nvim</strong>: last commit 2023-05-18 on <code>pre_release</code>. Clean and small today, but no fixes will come. Consider a maintained session manager.</li>
-        <li><strong>mason-tool-installer.nvim</strong>: listed as an nvim-lspconfig dependency but never set up, so it does nothing.</li>
+        <li><strong>mason-tool-installer.nvim</strong>: listed as an nvim-lspconfig dependency but never set up, so it did nothing. Removed with Mason on 2026-12-01.</li>
         <li><strong>telescope-project.nvim</strong>: never loaded (see F10).</li>
         <li><strong>Comment.nvim</strong>: quiet upstream since 2024-06. Neovim 0.10+ ships <code>gc</code>/<code>gcc</code> commenting, which works with <code>nvim-ts-context-commentstring</code>.</li>
       </ul>
@@ -434,22 +443,22 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
           <th scope="row"><a href="https://github.com/mason-org/mason-lspconfig.nvim">mason-lspconfig.nvim</a><span class="owner">mason-org</span></th>
           <td><code class="sha" title="40276c4df7e6bdce6801d6c035c6227f9115a855">40276c4df7e6</code><span class="ref">stable-12-g40276c4</span></td>
           <td class="num">2026-08-27</td>
-          <td><span class="pill ok">Clean</span></td>
-          <td class="note">Maps lspconfig names to Mason packages. Now installs pinned versions.</td>
+          <td><span class="pill removed">Removed</span></td>
+          <td class="note">Maps lspconfig names to Mason packages. Now installs pinned versions. Removed on 2026-12-01 along with Mason.</td>
         </tr>
         <tr>
           <th scope="row"><a href="https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim">mason-tool-installer.nvim</a><span class="owner">WhoIsSethDaniel</span></th>
           <td><code class="sha" title="443f1ef8b5e6bf47045cb2217b6f748a223cf7dc">443f1ef8b5e6</code><span class="ref">(no tags)</span></td>
           <td class="num">2026-01-22</td>
-          <td><span class="pill note">Note</span></td>
-          <td class="note">Clean, but never set up in your config, so it does nothing. Remove it.</td>
+          <td><span class="pill removed">Removed</span></td>
+          <td class="note">Clean, but never set up in your config, so it does nothing. Remove it. Removed on 2026-12-01 along with Mason.</td>
         </tr>
         <tr>
           <th scope="row"><a href="https://github.com/mason-org/mason.nvim">mason.nvim</a><span class="owner">mason-org</span></th>
           <td><code class="sha" title="2a6940af80375532e5e9e7c1f2fc6319a1b7a69d">2a6940af8037</code><span class="ref">stable</span></td>
           <td class="num">2026-06-11</td>
-          <td><span class="pill ok">Clean</span></td>
-          <td class="note">Downloads packages by design. Evaluates registry template expressions as Lua, so the registry is trusted code. Registry now pinned.</td>
+          <td><span class="pill removed">Removed</span></td>
+          <td class="note">Downloads packages by design. Evaluates registry template expressions as Lua, so the registry is trusted code. Registry now pinned. Removed on 2026-12-01 along with Mason.</td>
         </tr>
         <tr>
           <th scope="row"><a href="https://github.com/nvim-mini/mini.bufremove">mini.bufremove</a><span class="owner">nvim-mini</span></th>
@@ -582,8 +591,9 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
           <tr><th scope="row">telescope-fzf-native build</th><td>Install</td><td>Nothing; compiles <code>src/fzf.c</code></td><td>Plugin repo</td><td>Git</td><td><span class="pill ok">Yes</span></td></tr>
           <tr><th scope="row">blink.cmp</th><td>First use of each tag</td><td>Native fuzzy-matcher library</td><td>GitHub Releases, tag v1.10.2</td><td>SHA-256 from the same release</td><td><span class="pill ok">Yes</span></td></tr>
           <tr><th scope="row">nvim-treesitter</th><td><code>:TSInstall</code>, <code>:TSUpdate</code></td><td>Parser source tarballs, compiled locally</td><td>github.com archives</td><td>None (revision in URL)</td><td><span class="pill ok">Yes</span> 2 by tag</td></tr>
-          <tr><th scope="row">Mason registry</th><td><code>:MasonUpdate</code>, first install</td><td><code>registry.json.zip</code>, <code>checksums.txt</code></td><td>GitHub Releases, 2026-11-23-caring-song</td><td>SHA-256 from the same release</td><td><span class="pill ok">Yes</span></td></tr>
-          <tr><th scope="row">Mason packages</th><td>Missing servers on start</td><td>lua-language-server 3.19.2, clangd 23.1.0, basedpyright 1.40.2</td><td>GitHub Releases (LuaLS, clangd); PyPI (basedpyright)</td><td>HTTPS only</td><td><span class="pill ok">Yes</span></td></tr>
+          <tr><th scope="row">lua-language-server</th><td>Manual, once</td><td>3.19.2 release archive</td><td>GitHub Releases (Linux); Scoop (Windows)</td><td>SHA-256 recorded in <code>docs/language-servers.md</code>; Scoop manifest hash</td><td><span class="pill ok">Yes</span></td></tr>
+          <tr><th scope="row">basedpyright</th><td>Manual, once</td><td>1.40.2 plus nodejs-wheel-binaries 24.19.0</td><td>PyPI via uv</td><td>PyPI files can't be replaced</td><td><span class="pill ok">Yes</span></td></tr>
+          <tr><th scope="row">clangd</th><td>Manual, once</td><td>Distro or Scoop <code>llvm</code> package</td><td>Your package manager</td><td>Package signatures / manifest hash</td><td><span class="pill info">By package manager</span></td></tr>
           <tr><th scope="row">Roslyn language server</th><td>Manual</td><td><code>roslyn-language-server</code> .NET tool</td><td>nuget.org (Microsoft)</td><td>NuGet package signing</td><td><span class="pill action">Run it</span></td></tr>
           <tr><th scope="row">Snacks frecency</th><td>First picker use, Windows only</td><td><code>sqlite3.dll</code> (SQLite 3.48.0)</td><td>www.sqlite.org</td><td>None</td><td><span class="pill info">Fixed URL</span></td></tr>
           <tr><th scope="row">Snacks icons picker</th><td>Only if you open it</td><td>Icon name lists (data, not code)</td><td>raw.githubusercontent.com</td><td>None</td><td><span class="pill info">No</span></td></tr>
@@ -600,11 +610,13 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
       <table>
         <thead><tr><th>File</th><th>Change</th></tr></thead>
         <tbody>
-          <tr><td><code>lua/mosukiton/pins.lua</code></td><td>New. One place for every version: 30 plugin SHAs, the Mason registry release, Mason server versions and the Roslyn tool version, with upgrade instructions.</td></tr>
-          <tr><td><code>lua/mosukiton/plugins.lua</code></td><td>Pinned lazy.nvim bootstrap with verification; <code>pin()</code> attaches a commit to every spec and fails on unpinned plugins; <code>rocks</code>, <code>local_spec</code> and <code>checker</code> off; <code>echasnovski/mini.icons</code> changed to the canonical <code>nvim-mini/mini.icons</code>.</td></tr>
-          <tr><td><code>lazy-lock.json</code></td><td><code>telescope.nvim</code> moved from <code>40aedd8</code> to <code>1e1bab7</code> (F1).</td></tr>
-          <tr><td><code>lua/mosukiton/lsp/mason.lua</code></td><td>Pinned <code>registries</code>.</td></tr>
-          <tr><td><code>lua/mosukiton/lsp/init.lua</code>, <code>lsp/mason-lspconfig.lua</code></td><td><code>ensure_installed</code> now uses <code>name@version</code> from <code>pins.lua</code>.</td></tr>
+          <tr><td><code>lua/mosukiton/pins.lua</code></td><td>New. One place for every version: 27 plugin SHAs, the language server versions and the Roslyn tool version, with upgrade instructions.</td></tr>
+          <tr><td><code>lua/mosukiton/plugins.lua</code></td><td>Pinned lazy.nvim bootstrap with verification; Mason plugins removed; <code>pin()</code> attaches a commit to every spec and fails on unpinned plugins; <code>rocks</code>, <code>local_spec</code> and <code>checker</code> off; <code>echasnovski/mini.icons</code> changed to the canonical <code>nvim-mini/mini.icons</code>.</td></tr>
+          <tr><td><code>lazy-lock.json</code></td><td><code>telescope.nvim</code> moved from <code>40aedd8</code> to <code>1e1bab7</code> (F1); Mason plugins removed.</td></tr>
+          <tr><td><code>lua/mosukiton/lsp/mason.lua</code>, <code>lsp/mason-lspconfig.lua</code>, <code>lsp/servers.lua</code></td><td>Deleted with Mason (2026-12-01). An earlier commit in this branch pinned the registry and <code>ensure_installed</code> versions here.</td></tr>
+          <tr><td><code>lua/mosukiton/lsp/init.lua</code></td><td>Configures each server, then enables only those whose executable is on <code>PATH</code> and warns once about the rest. Previously <code>mason-lspconfig</code> enabled them.</td></tr>
+          <tr><td><code>lua/mosukiton/health.lua</code></td><td>New <code>:checkhealth mosukiton</code>: checks each server and the Roslyn tool are installed and match <code>pins.lua</code>.</td></tr>
+          <tr><td><code>docs/language-servers.md</code></td><td>New. Verified install commands for Linux and Windows, SHA-256 values, and how to upgrade or add a server.</td></tr>
           <tr><td><code>lua/mosukiton/lsp/lspconfig/roslyn.lua</code></td><td>Install comment pins an exact version instead of <code>--prerelease</code>.</td></tr>
         </tbody>
       </table>
@@ -622,9 +634,10 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
         <pre>:Lazy restore</pre>
       </div></li>
       <li><div>
-        <p>Fetch the pinned Mason registry, then reinstall the servers at their pinned versions.</p>
-        <pre>:MasonUpdate
-:MasonInstall lua-language-server@3.19.2 basedpyright@1.40.2 clangd@23.1.0</pre>
+        <p>Install lua-language-server, basedpyright and clangd with the commands in <code>docs/language-servers.md</code>. Then delete the servers Mason installed (Linux path shown; the Windows command is in the same file):</p>
+        <pre>rm -rf ~/.local/share/nvim/mason</pre>
+        <p>and remove the Mason plugin folders from inside Neovim:</p>
+        <pre>:Lazy clean</pre>
       </div></li>
       <li><div>
         <p>Pin the Roslyn server. Use <code>update</code> if it's already installed, <code>install</code> if not, then check with <code>dotnet tool list --global</code>.</p>
@@ -633,6 +646,9 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
       <li><div>
         <p>Optionally confirm the blink.cmp library on disk matches the hash above (Linux path shown).</p>
         <pre>sha256sum ~/.local/share/nvim/lazy/blink.cmp/target/release/libblink_cmp_fuzzy.so</pre>
+      </div></li>
+      <li><div>
+        <p>Run <code>:checkhealth mosukiton</code> to confirm every server is found at the expected version.</p>
       </div></li>
       <li><div>
         <p>To upgrade a plugin later: read the upstream diff between the old and new SHA, change the SHA in <code>pins.lua</code>, run <code>:Lazy update &lt;name&gt;</code> (it checks out the new pin and rewrites <code>lazy-lock.json</code>), and commit both files together.</p>
@@ -660,7 +676,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--ru
         <h3>Limits</h3>
         <ul class="plain">
           <li>This is a static review. Large plugins (snacks.nvim, telescope.nvim, nvim-lspconfig, nvim-treesitter, mason.nvim, lazy.nvim) were reviewed through the scan hits and their download, build and execution paths, not read line by line.</li>
-          <li>The language servers Mason installs, the treesitter parser sources and the Roslyn server were not audited themselves; only how they are fetched and pinned.</li>
+          <li>The language servers, the treesitter parser sources and the Roslyn server were not audited themselves; only how they are fetched and pinned.</li>
           <li>The config wasn't started here: the sandbox blocked downloading a Neovim binary. Every changed Lua file passes a Lua parser, and a script confirmed that all 30 repositories referenced in <code>plugins.lua</code> have a pin and that the pins match <code>lazy-lock.json</code>.</li>
           <li><code>kickstart.lua</code> in the repo root isn't loaded by <code>init.lua</code>, so its separate, unpinned bootstrap never runs.</li>
         </ul>

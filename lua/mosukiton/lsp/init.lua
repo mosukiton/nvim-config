@@ -2,8 +2,9 @@ local M = {}
 
 ---@type table<string, vim.lsp.Config>
 local servers = {
-    -- Enable the following language servers
-    --  Feel free to add/remove any LSPs that you want here. They will automatically be installed.
+    -- Enable the following language servers.
+    --  Nothing installs them for you: install each one yourself (see docs/language-servers.md)
+    --  and record its version in lua/mosukiton/pins.lua so `:checkhealth mosukiton` can check it.
     --
     --  Add any additional override configuration in the following tables. Available keys are:
     --  - cmd (table): Override the default command used to start the server
@@ -15,6 +16,9 @@ local servers = {
     basedpyright = {}, -- use lspconfig defaults
     clangd = {}, -- use lspconfig defaults
 }
+
+-- Exposed for `:checkhealth mosukiton`.
+M.servers = servers
 
 ---@return nil
 M.config = function()
@@ -28,24 +32,38 @@ M.config = function()
     --  By default, Neovim doesn't support everything that is in the LSP specification.
     --  When you add blink.cmp, luasnip, etc. Neovim now has *more* capabilities.
     --  So, we create new capabilities with blink.cmp, and then broadcast that to the servers.
-    ---@type string[] `name@version` entries pinned in lua/mosukiton/pins.lua
-    local ensure_installed = require("mosukiton.pins").mason_ensure_installed(vim.tbl_keys(servers))
-
-    -- Mason manages these servers. Roslyn is intentionally excluded because
-    -- it is installed as the cross-platform .NET global tool.
-    require("mason-lspconfig").setup({
-        ensure_installed = ensure_installed,
-    })
-
     local capabilities = require('blink.cmp').get_lsp_capabilities()
 
-    for server_name in pairs(servers) do
-        local server = servers[server_name] or {}
+    local missing = {} ---@type string[]
+    for server_name, server in pairs(servers) do
         -- This handles overriding only values explicitly passed
         -- by the server configuration above. Useful when disabling
         -- certain features of an LSP (for example, turning off formatting for ts_ls)
         server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
         vim.lsp.config(server_name, server)
+
+        -- Servers are installed outside Neovim, so only enable the ones that are on PATH.
+        -- (Roslyn is enabled by roslyn.nvim below and installed as a .NET global tool.)
+        local cmd = vim.lsp.config[server_name].cmd
+        local exe = type(cmd) == "table" and cmd[1] or nil
+        if exe and vim.fn.executable(exe) == 0 then
+            table.insert(missing, ("%s (`%s`)"):format(server_name, exe))
+        else
+            vim.lsp.enable(server_name)
+        end
+    end
+
+    if #missing > 0 then
+        table.sort(missing)
+        vim.schedule(function()
+            vim.notify(
+                "Language servers not found on PATH: " .. table.concat(missing, ", ")
+                    .. "\nInstall them as described in docs/language-servers.md (in this config), "
+                    .. "then check with :checkhealth mosukiton",
+                vim.log.levels.WARN,
+                { title = "LSP" }
+            )
+        end)
     end
 
     -- Merge our command/settings into roslyn.nvim's `roslyn` server config.

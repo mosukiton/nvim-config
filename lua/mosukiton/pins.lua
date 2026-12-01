@@ -20,9 +20,6 @@ M.plugins = {
     ["folke/tokyonight.nvim"]                      = "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
     ["folke/lazydev.nvim"]                         = "ff2cbcba459b637ec3fd165a2be59b7bbaeedf0d",
     ["neovim/nvim-lspconfig"]                      = "bbe6b383a1e85d3a84b54a43f7d9d83567c150cb",
-    ["mason-org/mason.nvim"]                       = "2a6940af80375532e5e9e7c1f2fc6319a1b7a69d", -- v2.3.1
-    ["mason-org/mason-lspconfig.nvim"]             = "40276c4df7e6bdce6801d6c035c6227f9115a855",
-    ["WhoIsSethDaniel/mason-tool-installer.nvim"]  = "443f1ef8b5e6bf47045cb2217b6f748a223cf7dc",
     ["j-hui/fidget.nvim"]                          = "6f793b2bcd2d35e201c09520f698bb763220908a",
     ["seblyng/roslyn.nvim"]                        = "de9a98d61ed3fd01b5016eea5fe9e32f1a4c7cfb",
     -- Bumped from 40aedd8 to pick up the fix for shell injection via file names in the previewer.
@@ -49,37 +46,17 @@ M.plugins = {
     ["MeanderingProgrammer/render-markdown.nvim"]  = "4663eb3ecd538bd5062628fb6d95bbe6bdca78f6",
 }
 
--- Mason resolves package versions from its registry. Pinning the registry release means
--- `:MasonUpdate` and Mason's "update all" can't move anything past this snapshot.
-M.mason_registry = "github:mason-org/mason-registry@2026-11-23-caring-song"
-
----@type table<string, string> lspconfig server name -> Mason package version
-M.mason_servers = {
-    lua_ls = "3.19.2",       -- lua-language-server (GitHub release LuaLS/lua-language-server)
-    basedpyright = "1.40.2", -- basedpyright (PyPI)
-    clangd = "23.1.0",       -- clangd (GitHub release clangd/clangd)
+-- Language servers are installed outside Neovim; docs/language-servers.md has the commands
+-- and checksums. Neovim never downloads them. `:checkhealth mosukiton` compares what is on
+-- PATH with these versions (`version = nil` means your OS package manager owns the version).
+---@type table<string, { version?: string, version_cmd: string[] }>
+M.language_servers = {
+    lua_ls = { version = "3.19.2", version_cmd = { "lua-language-server", "--version" } },
+    basedpyright = { version = "1.40.2", version_cmd = { "basedpyright", "--version" } },
+    clangd = { version = nil, version_cmd = { "clangd", "--version" } },
 }
 
--- Installed outside Mason as a .NET global tool (see mosukiton.lsp.lspconfig.roslyn).
+-- Installed as a .NET global tool (see mosukiton.lsp.lspconfig.roslyn).
 M.roslyn_language_server = "5.13.0-1.26514.10"
-
----Returns `name@version` for Mason's `ensure_installed`, failing loudly for unpinned servers.
----@param server_name string
----@return string
-function M.mason_server(server_name)
-    local version = M.mason_servers[server_name]
-    if not version then
-        error(("LSP server %q has no pinned version in lua/mosukiton/pins.lua"):format(server_name))
-    end
-    return server_name .. "@" .. version
-end
-
----@param server_names string[]
----@return string[]
-function M.mason_ensure_installed(server_names)
-    local list = vim.tbl_map(M.mason_server, server_names)
-    table.sort(list)
-    return list
-end
 
 return M
